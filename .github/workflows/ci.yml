@@ -1,0 +1,63 @@
+name: CI - Offline Tests, Schema & Blueprint Checks
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  test-and-validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Python syntax compilation check
+        run: python -m compileall -q src tests
+
+      - name: FastAPI OpenAPI schema and contract check
+        run: |
+          python - <<'EOF'
+          from src.gateway import app
+
+          schema = app.openapi()
+          assert schema["info"]["title"] == "Enterprise AI Gateway (DLP + FinOps)"
+          required_paths = {
+              "/healthz",
+              "/v1/chat/completions",
+              "/v1/finops/usage/{tenant_id}",
+          }
+          missing = required_paths - set(schema["paths"].keys())
+          assert not missing, f"Missing OpenAPI paths: {missing}"
+          print(f"OpenAPI schema valid with {len(schema['paths'])} endpoints.")
+          EOF
+
+      - name: Run offline pytest suite
+        env:
+          GCP_DLP_ENABLED: "false"
+          GATEWAY_LLM_MODE: "mock"
+        run: pytest -v
+
+      - name: Set up Terraform (offline blueprint syntax check only)
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform format and offline validation
+        working-directory: terraform
+        run: |
+          terraform fmt -check
+          terraform init -backend=false
+          terraform validate
