@@ -1,3 +1,5 @@
+<img width="1344" height="756" alt="gcp project 101" src="https://github.com/user-attachments/assets/661a4ee0-f5c9-448b-b042-c7bf3869e436" />
+
 # Enterprise AI Gateway, PII Guardrails & FinOps on GCP
 
 An enterprise-grade FastAPI AI Gateway providing OpenAI-compatible `/v1/chat/completions` triage and routing, deterministic + Google Cloud DLP PII redaction, and per-tenant FinOps cost controls (RPM throttling, token/USD estimation, automatic model downgrade, and hard-cap budget circuit breaking).
