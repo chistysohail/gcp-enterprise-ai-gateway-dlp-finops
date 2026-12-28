@@ -25,7 +25,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Python syntax compilation check
-        run: python -m compileall -q src tests
+        run: python -m compileall -q src tests scripts
 
       - name: FastAPI OpenAPI schema and contract check
         run: |
@@ -49,6 +49,12 @@ jobs:
           GCP_DLP_ENABLED: "false"
           GATEWAY_LLM_MODE: "mock"
         run: pytest -v
+
+      - name: Run zero-secret offline smoke check (verifies graceful live-mode skip)
+        env:
+          GCP_DLP_ENABLED: "false"
+          GATEWAY_LLM_MODE: "mock"
+        run: python scripts/smoke_check.py --live-dlp --live-gemini
 
       - name: Set up Terraform (offline blueprint syntax check only)
         uses: hashicorp/setup-terraform@v3

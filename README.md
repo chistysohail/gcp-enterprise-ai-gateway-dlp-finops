@@ -78,7 +78,9 @@ gcp-enterprise-ai-gateway-dlp-finops/
 ├── .github/workflows/ci.yml      # Offline pytest, syntax, OpenAPI schema & Terraform validation
 ├── docs/
 │   ├── INTERVIEW_NOTES.md        # Architecture trade-offs, IAM/Secret Manager & failure handling
-│   └── evidence/                 # Captured pytest, schema & terraform validate logs
+│   └── evidence/                 # Captured pytest, schema, smoke check & terraform validate logs
+├── scripts/
+│   └── smoke_check.py            # Zero-secret offline + opt-in live DLP/Gemini verification script
 ├── src/
 │   ├── __init__.py
 │   ├── dlp_guardrail.py          # Deterministic PII redactor + optional Cloud DLP wrapper
@@ -89,7 +91,8 @@ gcp-enterprise-ai-gateway-dlp-finops/
 │   ├── variables.tf              # Project variables (max_instance_count <= 2 guardrail)
 │   └── outputs.tf                # Service URI, runtime SA & secret IDs
 ├── tests/
-│   └── test_gateway_dlp_finops.py # Comprehensive offline pytest suite
+│   ├── test_gateway_dlp_finops.py # Comprehensive offline pytest suite
+│   └── test_smoke_check.py        # Offline tests for smoke_check.py & zero-secret guarantees
 ├── .env.example
 ├── .gitignore
 ├── requirements.txt
@@ -132,6 +135,85 @@ curl -s -X POST http://127.0.0.1:8000/v1/chat/completions \
 ```bash
 curl -s http://127.0.0.1:8000/v1/finops/usage/tenant-alpha \
   -H "X-API-Key: dev-tenant-alpha-key" | python -m json.tool
+```
+
+---
+
+## Least-Privilege IAM Runbook & Safe Smoke Verification
+
+### 1. Exact Least-Privilege IAM Roles & Permissions
+
+No always-on or high-cost GCP resources are required to verify this service. When running with live Google Cloud DLP or Secret Manager on project `project-05778878-b8ca-4804-b1f`, grant only the minimal roles/permissions below:
+
+| Capability | Predefined Least-Privilege Role | Minimal Custom Permissions | Recommended Scope | Why |
+|---|---|---|---|---|
+| **Cloud DLP Redaction / Inspection** | `roles/dlp.user` | `dlp.content.deidentify` (required by `CloudDLPClientWrapper.deidentify`)<br>`dlp.content.inspect` (optional inspect-only calls)<br>*(Optional if using stored templates: `dlp.inspectTemplates.get`, `dlp.deidentifyTemplates.get`)* | Project `project-05778878-b8ca-4804-b1f` (`dlp.googleapis.com` enabled) | Allows stateless `deidentify_content` / `inspect_content` without `roles/dlp.admin` template or trigger mutation rights. |
+| **Secret Manager Runtime Read** | `roles/secretmanager.secretAccessor` | `secretmanager.versions.access` | **Individual secrets only**: `ai-gateway-dlp-finops-gemini-api-key` and `ai-gateway-dlp-finops-tenant-keys` | Prevents the gateway SA from reading unrelated project secrets (`google_secret_manager_secret_iam_member` in `terraform/main.tf`). |
+| **Secret Rotation (Operators / CI Only)** | `roles/secretmanager.secretVersionAdder` | `secretmanager.versions.add` | Individual secrets only *(never granted to runtime SA)* | Lets security operators rotate secret versions without granting read access to other secrets. |
+| **Structured Audit Logging** | `roles/logging.logWriter` | `logging.logEntries.create` | Project `project-05778878-b8ca-4804-b1f` | Emits zero-secret `gateway_audit` JSON entries on Cloud Run. |
+| **Local Workstation ADC Quota Project** | `roles/serviceusage.serviceUsageConsumer` | `serviceusage.services.use` | Project `project-05778878-b8ca-4804-b1f` *(human developer ADC only)* | Required by Google Cloud client libraries when calling `dlp.googleapis.com` with user ADC. |
+
+#### Optional Custom IAM Role (Strictest Cloud DLP-Only Alternative to `roles/dlp.user`)
+
+If your organization prohibits predefined roles and requires content-only permissions:
+
+```bash
+gcloud iam roles create aiGatewayDlpContentOnly \
+  --project=project-05778878-b8ca-4804-b1f \
+  --title="AI Gateway DLP Content-Only" \
+  --description="Minimal stateless inspect and deidentify permissions for AI Gateway" \
+  --permissions=dlp.content.inspect,dlp.content.deidentify \
+  --stage=GA
+```
+
+### 2. Secret Manager & Application Default Credentials (ADC) Auth
+
+- **Cloud Run Runtime (Keyless)**: Attach the dedicated runtime service account (`ai-gateway-dlp-finops-sa@project-05778878-b8ca-4804-b1f.iam.gserviceaccount.com`). Cloud DLP uses ADC automatically via the Cloud Run metadata server, and `GEMINI_API_KEY` / `GATEWAY_TENANT_KEYS_JSON` are injected via `value_source.secret_key_ref`—zero static JSON key files.
+- **Local Workstation Verification (Keyless ADC Preferred)**:
+
+```bash
+# Option A: User ADC with explicit quota project (no static service account key file)
+gcloud auth application-default login
+gcloud auth application-default set-quota-project project-05778878-b8ca-4804-b1f
+
+# Option B: Impersonate the least-privilege runtime SA (requires roles/iam.serviceAccountTokenCreator on the SA)
+gcloud auth application-default login \
+  --impersonate-service-account=ai-gateway-dlp-finops-sa@project-05778878-b8ca-4804-b1f.iam.gserviceaccount.com
+```
+
+- **Loading `GEMINI_API_KEY` from Secret Manager Without Printing It**:
+
+```bash
+# Loads secret into current shell environment only (NEVER echo or commit)
+export GEMINI_API_KEY="$(gcloud secrets versions access latest \
+  --secret=ai-gateway-dlp-finops-gemini-api-key \
+  --project=project-05778878-b8ca-4804-b1f)"
+```
+
+- **CI/CD Auth**: Avoid downloading long-lived `GOOGLE_APPLICATION_CREDENTIALS` JSON keys; use Workload Identity Federation (`google-github-actions/auth`) if live GCP calls are ever needed in CI.
+
+### 3. Safe Verification Script (`scripts/smoke_check.py`)
+
+`scripts/smoke_check.py` **never prints secrets, API keys, credentials, or raw PII**, and **never provisions GCP resources**. Default `pytest -v` and default `smoke_check.py` remain 100% offline and deterministic.
+
+```bash
+source ~/venv/bin/activate
+
+# 1. Default 100% offline & deterministic smoke check ($0.00, zero network calls)
+python scripts/smoke_check.py
+
+# 2. Opt-in live checks (gracefully SKIPPED when required env vars are absent)
+python scripts/smoke_check.py --live-dlp --live-gemini
+
+# 3. Opt-in live Google Cloud DLP check (requires google-cloud-dlp + ADC + roles/dlp.user)
+GCP_PROJECT_ID=project-05778878-b8ca-4804-b1f GCP_DLP_ENABLED=true \
+  python scripts/smoke_check.py --live-dlp
+
+# 4. Opt-in live Gemini check (uses lowest-cost gemini-2.5-flash-lite with max_tokens=32)
+GEMINI_API_KEY="$GEMINI_API_KEY" python scripts/smoke_check.py --live-gemini
+
+# Machine-readable zero-secret JSON output
+python scripts/smoke_check.py --live-dlp --live-gemini --json
 ```
 
 ---

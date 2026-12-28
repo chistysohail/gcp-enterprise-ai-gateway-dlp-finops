@@ -1,0 +1,4 @@
+[PASSED] offline_gateway_smoke: Offline FastAPI gateway, 6-category DLP zero-leak redaction, auth 401, FinOps downgrade, and 402 circuit breaker all passed.
+[SKIPPED] live_cloud_dlp: Skipped: set GCP_PROJECT_ID and GCP_DLP_ENABLED=true (with ADC credentials) to run the opt-in live Cloud DLP check.
+[SKIPPED] live_gemini: Skipped: set GEMINI_API_KEY to run the opt-in live Gemini check.
+Summary: 1 passed, 2 skipped, 0 failed.

@@ -23,11 +23,12 @@
 ## 2. Security Design (IAM, Secret Manager & Zero-Secret Logging)
 
 ### Least-Privilege IAM
-- Cloud Run executes under a dedicated service account (`ai-gateway-sa@project-05778878-b8ca-4804-b1f.iam.gserviceaccount.com`) rather than the default Compute Engine service account.
+- Cloud Run executes under a dedicated service account (`ai-gateway-dlp-finops-sa@project-05778878-b8ca-4804-b1f.iam.gserviceaccount.com`) rather than the default Compute Engine service account.
 - Granted only three narrow roles:
-  1. `roles/secretmanager.secretAccessor` (ideally scoped to individual secrets in multi-team projects).
-  2. `roles/dlp.user` (allows `deidentify_content` calls without admin permissions to alter DLP templates).
-  3. `roles/logging.logWriter` (structured audit emission).
+  1. `roles/secretmanager.secretAccessor` (`secretmanager.versions.access`) scoped directly to the two gateway secrets (`ai-gateway-dlp-finops-gemini-api-key` and `ai-gateway-dlp-finops-tenant-keys`) via `google_secret_manager_secret_iam_member`—not project-wide.
+  2. `roles/dlp.user` (or an even stricter custom role containing only `dlp.content.deidentify` and `dlp.content.inspect`) so the gateway can call stateless `deidentify_content` without `roles/dlp.admin` template/trigger permissions.
+  3. `roles/logging.logWriter` (`logging.logEntries.create`) for structured zero-secret `gateway_audit` emission.
+- **ADC & Keyless Auth**: On Cloud Run, Cloud DLP authenticates automatically through the attached runtime SA via the metadata server. Locally, operators verify live DLP via `gcloud auth application-default login` (or `--impersonate-service-account`) and `scripts/smoke_check.py --live-dlp` without downloading long-lived service account JSON keys.
 
 ### Secret Manager Integration
 - Upstream `GEMINI_API_KEY` and `GATEWAY_TENANT_KEYS_JSON` are injected into Cloud Run as Secret Manager environment references (`value_source.secret_key_ref`), never baked into container images, Terraform `.tf` files, or Git history.

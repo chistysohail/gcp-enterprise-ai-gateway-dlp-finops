@@ -5,19 +5,23 @@ rootdir: /home/db/projects/gcp-enterprise-ai-gateway-dlp-finops
 configfile: pytest.ini
 testpaths: tests
 plugins: langsmith-0.16.9, anyio-4.16.0
-collecting ... collected 12 items
+collecting ... collected 16 items
 
-tests/test_gateway_dlp_finops.py::test_dlp_redacts_all_supported_pii_and_secret_patterns PASSED [  8%]
-tests/test_gateway_dlp_finops.py::test_dlp_preserves_clean_text_without_false_positives PASSED [ 16%]
-tests/test_gateway_dlp_finops.py::test_dlp_cloud_wrapper_invoked_when_enabled_and_layered_with_regex PASSED [ 25%]
-tests/test_gateway_dlp_finops.py::test_dlp_cloud_wrapper_fallback_and_fail_closed_modes PASSED [ 33%]
-tests/test_gateway_dlp_finops.py::test_finops_rpm_sliding_window_blocks_and_recovers PASSED [ 41%]
-tests/test_gateway_dlp_finops.py::test_finops_auto_downgrade_at_reserve_threshold_and_circuit_breaker_at_cap PASSED [ 50%]
-tests/test_gateway_dlp_finops.py::test_finops_downgrades_when_single_flagship_call_exceeds_remaining_budget PASSED [ 58%]
-tests/test_gateway_dlp_finops.py::test_finops_blocks_disallowed_model_and_reconciles_actual_cost PASSED [ 66%]
-tests/test_gateway_dlp_finops.py::test_gateway_healthz_and_auth_enforcement PASSED [ 75%]
-tests/test_gateway_dlp_finops.py::test_gateway_redacts_inbound_and_outbound_pii_and_returns_audit_metadata PASSED [ 83%]
-tests/test_gateway_dlp_finops.py::test_gateway_finops_rpm_block_downgrade_and_circuit_breaker_http_codes PASSED [ 91%]
-tests/test_gateway_dlp_finops.py::test_gateway_schema_validation_and_unknown_model_rejection PASSED [100%]
+tests/test_gateway_dlp_finops.py::test_dlp_redacts_all_supported_pii_and_secret_patterns PASSED [  6%]
+tests/test_gateway_dlp_finops.py::test_dlp_preserves_clean_text_without_false_positives PASSED [ 12%]
+tests/test_gateway_dlp_finops.py::test_dlp_cloud_wrapper_invoked_when_enabled_and_layered_with_regex PASSED [ 18%]
+tests/test_gateway_dlp_finops.py::test_dlp_cloud_wrapper_fallback_and_fail_closed_modes PASSED [ 25%]
+tests/test_gateway_dlp_finops.py::test_finops_rpm_sliding_window_blocks_and_recovers PASSED [ 31%]
+tests/test_gateway_dlp_finops.py::test_finops_auto_downgrade_at_reserve_threshold_and_circuit_breaker_at_cap PASSED [ 37%]
+tests/test_gateway_dlp_finops.py::test_finops_downgrades_when_single_flagship_call_exceeds_remaining_budget PASSED [ 43%]
+tests/test_gateway_dlp_finops.py::test_finops_blocks_disallowed_model_and_reconciles_actual_cost PASSED [ 50%]
+tests/test_gateway_dlp_finops.py::test_gateway_healthz_and_auth_enforcement PASSED [ 56%]
+tests/test_gateway_dlp_finops.py::test_gateway_redacts_inbound_and_outbound_pii_and_returns_audit_metadata PASSED [ 62%]
+tests/test_gateway_dlp_finops.py::test_gateway_finops_rpm_block_downgrade_and_circuit_breaker_http_codes PASSED [ 68%]
+tests/test_gateway_dlp_finops.py::test_gateway_schema_validation_and_unknown_model_rejection PASSED [ 75%]
+tests/test_smoke_check.py::test_smoke_check_default_offline_passes_and_emits_no_secrets PASSED [ 81%]
+tests/test_smoke_check.py::test_smoke_check_opt_in_live_modes_skip_gracefully_when_env_absent PASSED [ 87%]
+tests/test_smoke_check.py::test_smoke_check_live_dlp_with_injected_client_and_error_handling PASSED [ 93%]
+tests/test_smoke_check.py::test_smoke_check_live_gemini_never_prints_api_key_on_success_or_error PASSED [100%]
 
-============================== 12 passed in 0.57s ==============================
+============================== 16 passed in 0.80s ==============================
