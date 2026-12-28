@@ -1,0 +1,1 @@
+PASS: OpenAPI schema validated with paths: ['/healthz', '/v1/chat/completions', '/v1/finops/usage/{tenant_id}']
